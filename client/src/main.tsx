@@ -84,6 +84,13 @@ function useRequest<T>(path: string | null) {
   return { ...active, loading: !!path && !active.data && !active.error, retry: () => refresh(x => x + 1) };
 }
 const demos = ['torvalds', 'shadcn', 'rauchg', 'Shijas786'];
+function follow(go: (path: string) => void) {
+  return (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    go(event.currentTarget.pathname);
+  };
+}
 const sections = ['Builder ID', 'Language DNA', 'Trophy Shelf', 'Santa’s Verdict', 'Share Card'];
 const tabs: { label: string; href: string; icon: IconName }[] = [
   { label: 'Unwrap', href: '/', icon: 'gift' }, { label: 'Compare', href: '/compare', icon: 'duel' }, { label: 'Leaderboard', href: '/leaderboard', icon: 'trophy' },
@@ -174,7 +181,7 @@ function Story({ username, go }: { username: string; go: (path: string) => void 
   }, [slide, data]);
   if (!data) return <Status error={request.error} retry={request.retry}/>;
   return <section className="story">
-    <div className="story-top"><a href="/" onClick={e => { e.preventDefault(); go('/'); }}><Icon name="back" size={15}/> Unwrap another</a><button onClick={() => move(4)}>Share card ↗</button></div>
+    <div className="story-top"><a href="/" onClick={follow(go)}><Icon name="back" size={15}/> Unwrap another</a><button onClick={() => move(4)}>Share card ↗</button></div>
     {data.stale && <p className="notice">Showing the latest saved snapshot while GitHub catches up.</p>}
     <div className="progress" aria-label="Story chapters">{sections.map((name, i) => <button key={name} className={i <= slide ? 'filled' : ''} aria-label={name} aria-current={i === slide ? 'step' : undefined} onClick={() => move(i)}/>)}</div>
     <article className={'panel story-panel ' + (slide === 3 ? (roast ? 'naughty' : 'nice') : '')} key={slide}>
@@ -218,7 +225,7 @@ function Compare({ query, go }: { query: URLSearchParams; go: (path: string) => 
     {(request.loading || request.error) && <Status error={request.error} retry={request.retry}/>}
     {duel && <article className="panel duel-panel">
       {duel.stale && <p className="notice">Showing a saved snapshot while GitHub catches up.</p>}
-      <div className="duel-builders">{[duel.a, duel.b].map((builder, i) => <a key={i} href={'/u/' + builder.login} onClick={e => { e.preventDefault(); go('/u/' + builder.login); }}><Avatar builder={builder}/><strong>@{builder.login}</strong>{duel.winner === builder.login && <Icon name="crown" size={22}/>}</a>)}</div>
+      <div className="duel-builders">{[duel.a, duel.b].map((builder, i) => <a key={i} href={'/u/' + builder.login} onClick={follow(go)}><Avatar builder={builder}/><strong>@{builder.login}</strong>{duel.winner === builder.login && <Icon name="crown" size={22}/>}</a>)}</div>
       <div className="duel-metrics">{duel.metrics.map(metric => { const max = Math.max(1, metric.a, metric.b); return <div key={metric.label}><div><strong>{count(metric.a)}</strong><span>{metric.label}</span><strong>{count(metric.b)}</strong></div><div className="duel-bars"><div className="meter"><i style={{ width: metric.a / max * 100 + '%' }}/></div><div className="meter"><i style={{ width: metric.b / max * 100 + '%' }}/></div></div></div>; })}</div>
       <div className="duel-verdict"><Icon name="crown" size={25}/><strong>{duel.winner ? '@' + duel.winner + ' wins' : 'A holiday draw'}</strong><p>{duel.summary}</p></div>
       <Post text={`GitHub showdown: ${duel.a.login} vs ${duel.b.login}. ${duel.summary.replace('@', '')}`} url={location.href}/>
@@ -230,7 +237,7 @@ function Leaderboard({ go }: { go: (path: string) => void }) {
   const request = useRequest<Builder[]>('/api/leaderboard');
   return <section className="inner-page"><header className="page-head"><p className="eyebrow">THE WINTER WORKSHOP / 03</p><h1>Shipping <em>leaderboard.</em></h1><p>Live rankings from builders unwrapped on this server.</p></header>
     {!request.data ? <Status error={request.error} retry={request.retry}/> : request.data.length === 0 ? <div className="panel status"><Icon name="trophy" size={30}/><h2>The board is waiting for its first builder.</h2><button className="button primary" onClick={() => go('/')}>Unwrap a builder <Icon name="arrow"/></button></div> :
-      <div className="panel leaderboard"><table><thead><tr><th scope="col">RANK</th><th scope="col">BUILDER</th><th scope="col">GRADE</th><th scope="col">SHIP SCORE</th></tr></thead><tbody>{request.data.map((builder, i) => <tr key={builder.login}><td>{String(i + 1).padStart(2, '0')}</td><td><a href={'/u/' + builder.login} onClick={e => { e.preventDefault(); go('/u/' + builder.login); }}><Avatar builder={builder} size={38}/><span><strong>{builder.name || builder.login}</strong><small>@{builder.login}</small></span></a></td><td><span className="badge">{builder.shippingGrade}</span></td><td>{builder.shippingScore}</td></tr>)}</tbody></table></div>}
+      <div className="panel leaderboard"><table><thead><tr><th scope="col">RANK</th><th scope="col">BUILDER</th><th scope="col">GRADE</th><th scope="col">SHIP SCORE</th></tr></thead><tbody>{request.data.map((builder, i) => <tr key={builder.login}><td>{String(i + 1).padStart(2, '0')}</td><td><a href={'/u/' + builder.login} onClick={follow(go)}><Avatar builder={builder} size={38}/><span><strong>{builder.name || builder.login}</strong><small>@{builder.login}</small></span></a></td><td><span className="badge">{builder.shippingGrade}</span></td><td>{builder.shippingScore}</td></tr>)}</tbody></table></div>}
   </section>;
 }
 
@@ -253,8 +260,8 @@ function App() {
     addEventListener('popstate', pop);
     return () => removeEventListener('popstate', pop);
   }, []);
-  return <><Snow/><header className="topbar"><div className="navframe"><a className="brand" href="/" onClick={e => { e.preventDefault(); go('/'); }}><span className="brand-mark"><Icon name="snow" size={21}/></span><strong>ShipWrapped</strong><small>2026</small></a>
-    <nav aria-label="Main navigation">{tabs.map(tab => { const active = tab.href === path || (tab.href === '/' && !!username); return <a href={tab.href} key={tab.href} aria-current={active ? 'page' : undefined} onClick={e => { e.preventDefault(); go(tab.href); }}><Icon name={tab.icon} size={16}/>{tab.label}</a>; })}</nav>
+  return <><Snow/><header className="topbar"><div className="navframe"><a className="brand" href="/" onClick={follow(go)}><span className="brand-mark"><Icon name="snow" size={21}/></span><strong>ShipWrapped</strong><small>2026</small></a>
+    <nav aria-label="Main navigation">{tabs.map(tab => { const active = tab.href === path || (tab.href === '/' && !!username); return <a href={tab.href} key={tab.href} aria-current={active ? 'page' : undefined} onClick={follow(go)}><Icon name={tab.icon} size={16}/>{tab.label}</a>; })}</nav>
     <button className="sound" aria-label={enabled ? 'Mute sound' : 'Unmute sound'} title={enabled ? 'Mute sound' : 'Unmute sound'} onClick={() => { const next = sound.toggle(); setEnabled(next); if (next) void sound.play('nice'); }}><Icon name={enabled ? 'sound' : 'mute'} size={19}/></button>
   </div></header><main className="frame">
     {username ? <Story key={username} username={username} go={go}/> : path === '/compare' ? <Compare key={url} query={current.searchParams} go={go}/> : path === '/leaderboard' ? <Leaderboard go={go}/> : <Landing go={go}/>}
