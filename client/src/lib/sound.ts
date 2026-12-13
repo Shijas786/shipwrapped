@@ -2,7 +2,9 @@ type Cue = 'slide' | 'nice' | 'naughty' | 'download' | 'duel';
 
 export const sound = (() => {
   let context: AudioContext | undefined;
-  let enabled = localStorage.getItem('shipwrapped-muted') !== 'true';
+  let enabled = true;
+  try { enabled = localStorage.getItem('shipwrapped-muted') !== 'true'; }
+  catch { /* Storage can be disabled in private browsers. */ }
   const melodies: Record<Cue, number[]> = {
     slide: [659, 784, 1047], nice: [523, 659, 784, 1047], naughty: [392, 466, 554, 440],
     download: [784, 988, 1175, 1568], duel: [392, 523, 659, 784, 1047],
@@ -37,7 +39,8 @@ export const sound = (() => {
     unlock,
     toggle() {
       enabled = !enabled;
-      localStorage.setItem('shipwrapped-muted', String(!enabled));
+      try { localStorage.setItem('shipwrapped-muted', String(!enabled)); }
+      catch { /* Keep the in-memory preference. */ }
       return enabled;
     },
     async play(cue: Cue) {
