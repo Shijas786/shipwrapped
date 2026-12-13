@@ -1,7 +1,7 @@
 import express, { type ErrorRequestHandler } from 'express';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { compare, createGitHub, GitHubError } from './github.js';
+import { compare, createGitHub, GitHubError, type Wrapped } from './github.js';
 import { renderCard, theme } from './card.js';
 
 const app = express();
@@ -25,19 +25,20 @@ app.get('/api/compare/:userA/:userB', async (req, res) => {
   res.json({ a: a.data, b: b.data, stale: a.stale || b.stale, ...compare(a.data, b.data) });
 });
 app.get('/api/leaderboard', (_req, res) => res.json(github.leaderboard()));
-const images = new Map<string, { at: number; buffer: Promise<Buffer> }>();
+const images = new Map<string, { profile: Wrapped | null; buffer: Promise<Buffer> }>();
 app.get(['/card.png', '/card/:username.png'], async (req, res) => {
   const username = typeof req.params.username === 'string' ? req.params.username : '';
   const mode = theme(req.query.theme);
   const key = `${username?.toLowerCase() ?? ''}:${mode}`;
+  const profile = username ? (await github.wrapped(username)).data : null;
   let image = images.get(key);
-  if (!image || Date.now() - image.at > 3600000) {
-    const profile = username ? (await github.wrapped(username)).data : null;
-    image = { at: Date.now(), buffer: renderCard(profile, mode) };
+  if (!image || image.profile !== profile) {
+    image = { profile, buffer: renderCard(profile, mode) };
+    image.buffer.catch(() => { if (images.get(key) === image) images.delete(key); });
     images.set(key, image);
     if (images.size > 80) images.delete(images.keys().next().value!);
   }
-  res.type('image/png').set('Cache-Control', 'public, max-age=3600').send(await image.buffer);
+  res.type('image/png').set('Cache-Control', 'public, no-cache').send(await image.buffer);
 });
 app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found.' }));
 app.use(express.static(publicDir, { index: false, redirect: false }));
