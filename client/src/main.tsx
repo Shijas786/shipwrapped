@@ -11,6 +11,7 @@ import './styles.css';
 type Badge = { title: string; tagline: string; emoji_free_badge: string };
 type Builder = { login: string; name: string | null; avatar_url: string; shippingScore: number; shippingGrade: string; archetype: Badge };
 export type Wrapped = Builder & {
+  capturedAt?: string;
   calendar: { total: number; active: number; longest: number; weeks: number[] } | null;
   stale: boolean; public_repos: number; totalStars: number; totalForks: number; estimatedShips2026: number;
   reposActive2026: number; peakVibe: string; niceNote: string; naughtyRoast: string;
@@ -198,6 +199,7 @@ function Story({ username, go }: { username: string; go: (path: string) => void 
       </div></>}
       {slide === 3 && <><h1>Santa’s Verdict</h1><p className="slide-intro">The workshop ran the numbers. Pick a list.</p><div className="segmented">{['Nice List', 'Naughty List Roast'].map((label, i) => <button key={label} aria-pressed={roast === Boolean(i)} onClick={() => { setRoast(Boolean(i)); setBurst(x => x + 1); void sound.play(i ? 'naughty' : 'nice'); }}>{label}</button>)}</div>
         <blockquote key={String(roast)}>{roast ? data.naughtyRoast : data.niceNote}</blockquote>
+        <p className="quiet">Verdict counts repos and stars; the skyline counts contribution-calendar activity — same snapshot, two lenses.</p>
         {burst > 0 && <div className="burst" key={burst} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 360 / 14}deg)` }}/>)}</div>}</>}
       {slide === 4 && <><Studio data={data}/><button className="challenge" onClick={() => go('/compare?a=' + encodeURIComponent(data.login))}>Challenge another builder ↗</button></>}
     </article>

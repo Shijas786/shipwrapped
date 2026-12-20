@@ -82,7 +82,7 @@ export function summarize(user: Profile, repos: Repository[], activity: Activity
   const language = topLanguages[0]?.name;
   return {
     login: user.login, name: user.name, avatar_url: user.avatar_url, bio: user.bio, followers: user.followers,
-    public_repos: user.public_repos, created_at: user.created_at,
+    public_repos: user.public_repos, created_at: user.created_at, capturedAt: new Date().toISOString(),
     totalStars, totalForks, reposActive2026, estimatedShips2026, topLanguages, topRepos, calendar,
     peakVibe, shippingGrade, shippingScore, archetype, languageDiversity: languages.size,
     niceNote: repo ? `${repo} earned the workshop’s respect. ${language ? `Your ${language} streak is turning ideas into something people can use.` : 'You put your work out where others can build on it.'}`
@@ -101,6 +101,7 @@ export function createGitHub(fetcher: typeof fetch = fetch, now = Date.now) {
   const ttl = 60 * 60_000;
   const cache = new Map<string, { data: Wrapped; time: number }>();
   const pending = new Map<string, Promise<{ data: Wrapped; stale: boolean }>>();
+  const snaps = new Map<string, Wrapped>();
   const board = new Map<string, Pick<Wrapped, 'login' | 'name' | 'avatar_url' | 'shippingScore' | 'shippingGrade' | 'archetype'>>();
 
   async function request<T>(endpoint: string): Promise<T> {
@@ -137,6 +138,8 @@ export function createGitHub(fetcher: typeof fetch = fetch, now = Date.now) {
         const data = summarize(user, repos, events, calendar);
         cache.delete(key);
         cache.set(key, { data, time: now() });
+        snaps.set(`${key}:${data.capturedAt}`, data);
+        if (snaps.size > 800) snaps.delete(snaps.keys().next().value!);
         if (cache.size > 500) cache.delete(cache.keys().next().value!);
         const { login, name, avatar_url, shippingScore, shippingGrade, archetype } = data;
         board.set(key, { login, name, avatar_url, shippingScore, shippingGrade, archetype });
@@ -156,6 +159,7 @@ export function createGitHub(fetcher: typeof fetch = fetch, now = Date.now) {
 
   return {
     wrapped,
+    snapshot: (username: string, capturedAt: string) => snaps.get(`${username.toLowerCase()}:${capturedAt}`) ?? null,
     leaderboard: () => [...board.values()].sort((a, b) => b.shippingScore - a.shippingScore ||
       a.login.localeCompare(b.login)).slice(0, 25),
   };

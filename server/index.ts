@@ -29,8 +29,11 @@ const images = new Map<string, { profile: Wrapped | null; buffer: Promise<Buffer
 app.get(['/card.png', '/card/:username.png'], async (req, res) => {
   const username = typeof req.params.username === 'string' ? req.params.username : '';
   const mode = theme(req.query.theme);
-  const key = `${username?.toLowerCase() ?? ''}:${mode}`;
-  const profile = username ? (await github.wrapped(username)).data : null;
+  const version = typeof req.query.v === 'string' ? req.query.v : '';
+  const key = `${username?.toLowerCase() ?? ''}:${mode}:${version}`;
+  const profile = username
+    ? (version ? github.snapshot(username, version) : null) ?? (await github.wrapped(username)).data
+    : null;
   let image = images.get(key);
   if (!image || image.profile !== profile) {
     image = { profile, buffer: renderCard(profile, mode) };
