@@ -55,8 +55,9 @@ export function Studio({ data, intro = false }: { data: Wrapped; intro?: boolean
   const [mode, setMode] = useState(palettes.includes(selected) ? selected : 'aurora');
   const [message, notify] = useState('');
   const [failed, fail] = useState(false);
+  const [rendering, setRendering] = useState(false);
   const url = `${location.origin}/u/${data.login}?theme=${mode}`;
-  const image = `/card/${data.login}.png?theme=${mode}`;
+  const image = `/card/${data.login}.png?theme=${mode}${data.capturedAt ? `&v=${encodeURIComponent(data.capturedAt)}` : ''}`;
   const stats = data.calendar;
   const text = stats ? `${stats.total.toLocaleString()} contributions. ${stats.active} active days. One GitHub skyline for ${data.login}.\n\nTurn your 2026 into a city you can hear:`
     : `${data.login} got ${data.archetype.title} in the 2026 GitHub yearbook. What’s your builder type?`;
@@ -70,13 +71,14 @@ export function Studio({ data, intro = false }: { data: Wrapped; intro?: boolean
       {intro ? <Post text={text} url={url}/> : <div className="palettes">{palettes.map(value =>
         <button key={value} aria-label={value} title={value} aria-pressed={mode === value}
           className={value} onClick={() => {
-            setMode(value); notify(''); fail(false);
+            setMode(value); notify(''); fail(false); setRendering(true);
             history.replaceState(null, '', `${location.pathname}?theme=${value}`);
             void sound.play('nice');
           }}/>)}</div>}
     </div>
-    {failed ? <p role="alert">Card unavailable. <button onClick={() => fail(false)}>Retry</button></p> :
-      <img key={image} className="print" src={image} alt={`${data.login}, ${data.archetype.title}, grade ${data.shippingGrade}. ${text}`} onError={() => fail(true)}/>}
+    {failed ? <p role="alert">Card unavailable. <button onClick={() => { fail(false); setRendering(true); }}>Retry</button></p> :
+      <img className={'print' + (rendering ? ' rendering' : '')} src={image} alt={`${data.login}, ${data.archetype.title}, grade ${data.shippingGrade}. ${text}`}
+        onLoad={() => setRendering(false)} onError={() => { setRendering(false); fail(true); }}/>}
     {intro ? stats ? <Music weeks={stats.weeks}/> : <p className="quiet">GitHub’s contribution calendar is unavailable. Showing public repository stats instead.</p> :
       <><div className="actions">
         <Post text={text} url={url}/>
